@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>העתקת קוד</title>
+<style>
+  body { margin:0; min-height:100dvh; display:grid; place-content:center; gap:20px; padding:24px; box-sizing:border-box; background:#070b1d; color:#f3f5ff; font:600 18px/1.5 system-ui; text-align:center; }
+  button { font:inherit; font-size:22px; font-weight:700; padding:22px 32px; border:0; border-radius:20px; background:#ffc75f; color:#2b1500; }
+  button:active { transform:scale(.97); }
+  p { margin:0; max-width:320px; }
+</style>
+</head>
+<body>
+<button id="copy" type="button" hidden>העתק קוד</button>
+<p id="msg"></p>
+<script>
+// Copies the key this phone already saved when it was paired. The key itself is never shown or sent.
+let key = "";
+try { key = (JSON.parse(localStorage.schoolButton || "null") || {}).key || ""; } catch (e) {}
+const b = document.getElementById("copy"), m = document.getElementById("msg");
+b.hidden = !key;
+m.textContent = key ? "לחץ, ואז הדבק בקיצור ליד X-Key" : "הקוד לא שמור בדפדפן הזה. פתח במחשב את show-phone-code.bat, סרוק את הקוד עם המצלמה, ואז חזור לכאן.";
+b.onclick = async () => {
+  try { await navigator.clipboard.writeText(key); b.textContent = "הועתק"; m.textContent = "עכשיו הדבק בקיצור ליד X-Key"; }
+  catch (e) { m.textContent = "ההעתקה נכשלה, לחץ שוב"; }
+};
+</script>
+</body>
+</html>
