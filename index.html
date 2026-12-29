@@ -336,6 +336,16 @@ const h = new Date().getHours();
 if (conn) $("hello").textContent = (h < 5 ? "לילה טוב" : h < 12 ? "בוקר טוב" : h < 17 ? "צהריים טובים" : h < 21 ? "ערב טוב" : "לילה טוב");
 $(conn ? "app" : "setup").hidden = false;
 // The iPhone shortcut turns the smart plug on and opens …/?on. Dropped from the address so a reload does not start again.
+// …/?copy: a button that copies this phone's own saved key, for building a shortcut. The key is never shown.
+if (conn && new URLSearchParams(location.search).has("copy")) {
+  const b = el("button", "visit", "העתק קוד לקיצור");
+  b.id = "copyKey"; b.type = "button"; b.style.cssText = "width:100%; border:0; margin:16px 0 0; font:inherit; font-weight:700";
+  b.onclick = async () => {
+    try { await navigator.clipboard.writeText(conn.key); b.textContent = "הועתק. עכשיו הדבק בקיצור"; }
+    catch (e) { b.textContent = "ההעתקה נכשלה, לחץ שוב"; }
+  };
+  $("sites").after(b);
+}
 const fromShortcut = new URLSearchParams(location.search).has("on");
 if (fromShortcut) history.replaceState(null, "", location.pathname + location.hash);
 if (conn) fromShortcut ? wake() : refresh();
