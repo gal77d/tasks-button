@@ -50,7 +50,7 @@
   @keyframes load { from { stroke-dashoffset:88; } to { stroke-dashoffset:22; } }
   .comet { position:absolute; inset:-5%; border-radius:50%; opacity:0; transition:opacity .6s;
            background:conic-gradient(from 0deg,transparent 62%,var(--gold) 99%,transparent); -webkit-mask:radial-gradient(closest-side,transparent 95.5%,#000 96.5%); mask:radial-gradient(closest-side,transparent 95.5%,#000 96.5%); }
-  [data-phase=checking] .comet { opacity:1; animation:spin 1.7s linear infinite; }
+  :is([data-phase=checking],[data-phase=waking]) .comet { opacity:1; animation:spin 1.7s linear infinite; }
   @keyframes spin { to { transform:rotate(360deg); } }
   .wave { position:absolute; inset:14%; border-radius:50%; border:2px solid var(--gold); opacity:0; pointer-events:none; }
   [data-phase=idle] .wave, [data-phase=error] .wave { animation:wave 3.4s ease-out infinite; }
@@ -115,7 +115,7 @@
   #save { width:100%; padding:15px; border:0; border-radius:16px; background:var(--gold); color:#2b1500; font-weight:700; }
   #app { flex:1; width:100%; display:flex; flex-direction:column; align-items:center; }
 
-  @media (prefers-reduced-motion:reduce) { *, *::before { animation-duration:.01s !important; animation-delay:0s !important; animation-iteration-count:1 !important; transition-duration:.01s !important; } [data-phase=checking] .comet { animation:none !important; } }
+  @media (prefers-reduced-motion:reduce) { *, *::before { animation-duration:.01s !important; animation-delay:0s !important; animation-iteration-count:1 !important; transition-duration:.01s !important; } :is([data-phase=checking],[data-phase=waking]) .comet { animation:none !important; } }
 </style>
 </head>
 <body data-phase="idle">
@@ -249,7 +249,7 @@ function tick() {
   if (t) t.textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 }
 function show(s) {
-  const busy = s.phase === "opening" || s.phase === "checking";
+  const busy = s.phase === "waking" || s.phase === "opening" || s.phase === "checking";
   const tasks = s.phase === "done" && Array.isArray(s.tasks) ? s.tasks : [];
   const phase = busy || s.phase === "done" || s.phase === "error" ? s.phase : "idle";
   if (s.now) skew = s.now - Date.now() / 1000;
@@ -259,7 +259,7 @@ function show(s) {
 
   const ticked = phase === "done" && !tasks.length;
   if (phase !== last) {
-    const text = busy ? (phase === "opening" ? "פותח" : "בודק") : phase === "idle" ? "בדוק" : "בדוק שוב";
+    const text = busy ? ({ waking: "מעיר", opening: "פותח", checking: "בודק" }[phase]) : phase === "idle" ? "בדוק" : "בדוק שוב";
     if (!ticked) $("label").textContent = text;
     if (busy) $("label").append(el("small"));
     clearInterval(clock);
@@ -276,7 +276,7 @@ function show(s) {
     const w = chips[n].querySelector("small"); if (w.textContent !== WORDS[v]) w.textContent = WORDS[v] || "";
   }
   const count = tasks.length === 1 ? "יש לך משימה אחת" : `יש לך ${tasks.length} משימות`;
-  say({ idle: "לחץ כדי לבדוק אם יש משימות", opening: s.note || "פותח את האתרים במחשב", checking: "Claude עובר על המשימות. אפשר לסגור ולחזור.",
+  say({ idle: "לחץ כדי לבדוק אם יש משימות", waking: s.message, opening: s.note || "פותח את האתרים במחשב", checking: "Claude עובר על המשימות. אפשר לסגור ולחזור.",
         done: tasks.length ? count + ". כלום עוד לא הוגש." : s.answer || "אין משימות חדשות", error: s.message || "משהו השתבש. נסה שוב." }[phase], phase === "error");
 
   const id = phase === "done" ? s.finished : 0;
@@ -289,18 +289,41 @@ function show(s) {
     $("late").textContent = late.length ? "התאריך עבר: " + late.map((x) => `${x.name} (${x.site})`).join(", ") : "";
   }
   clearTimeout(timer);
-  if (busy) timer = setTimeout(refresh, phase === "opening" ? 1500 : 5000);
+  if (busy && phase !== "waking") timer = setTimeout(refresh, phase === "opening" ? 1500 : 5000);
 }
-function offline(retry) {
-  show({ phase: "error", message: "אין חיבור למחשב. ודא שהמחשב דלוק וש-Tailscale מופעל בטלפון." });
-  if (retry) timer = setTimeout(refresh, 8000);
+function offline() {
+  show({ phase: "error", message: "המחשב כבוי או לא מחובר. הדלק אותו ולחץ, ואני אחכה לו." });
+  timer = setTimeout(refresh, 8000);
 }
-async function refresh() { let s; try { s = await call("/status"); } catch (e) { return offline(true); } show(s); }
+// The PC may still be starting: ask until it answers, then start the check once.
+const WAKE_LIMIT = 360;
+let waking = 0;
+async function wake() {
+  if (waking) return;
+  const from = waking = Date.now();
+  clearTimeout(timer);
+  while (true) {
+    const waited = (Date.now() - from) / 1000;
+    if (waited > WAKE_LIMIT) {
+      waking = 0;
+      return show({ phase: "error", message: "המחשב לא ענה. ודא שהמחשב דלוק, שנכנסת למשתמש ב-Windows וש-Tailscale מופעל בטלפון." });
+    }
+    show({ phase: "waking", started: from / 1000 + skew, message: waited < 100 ? "מחכה שהמחשב יידלק. זה לוקח דקה או שתיים." : "עדיין מחכה. אולי המחשב מבקש סיסמה של Windows." });
+    let s = null;
+    try {
+      s = await call("/status");
+      if (!["opening", "checking"].includes(s.phase) && !s.message?.startsWith("הקוד")) s = await call("/run", "POST");
+    } catch (e) { s = null; }
+    if (s) { waking = 0; return show(s); }
+    await new Promise((ok) => setTimeout(ok, 3000));
+  }
+}
+async function refresh() { if (waking) return; let s; try { s = await call("/status"); } catch (e) { return waking ? undefined : offline(); } if (!waking) show(s); }
 
 $("go").onclick = async () => {
   clearTimeout(timer);
   $("go").disabled = true; say("מתחבר למחשב");
-  let s; try { s = await call("/run", "POST"); } catch (e) { return offline(false); }
+  let s; try { s = await call("/run", "POST"); } catch (e) { return wake(); }
   show(s);
 };
 $("save").onclick = () => {
@@ -312,7 +335,10 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && co
 const h = new Date().getHours();
 if (conn) $("hello").textContent = (h < 5 ? "לילה טוב" : h < 12 ? "בוקר טוב" : h < 17 ? "צהריים טובים" : h < 21 ? "ערב טוב" : "לילה טוב");
 $(conn ? "app" : "setup").hidden = false;
-if (conn) refresh();
+// The iPhone shortcut turns the smart plug on and opens …/?on. Dropped from the address so a reload does not start again.
+const fromShortcut = new URLSearchParams(location.search).has("on");
+if (fromShortcut) history.replaceState(null, "", location.pathname + location.hash);
+if (conn) fromShortcut ? wake() : refresh();
 </script>
 </body>
 </html>
