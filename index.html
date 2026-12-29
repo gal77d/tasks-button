@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="משימות">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>בדיקת משימות</title>
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<style>
+  :root { --bg:#f3f5f9; --card:#fff; --ink:#14213d; --soft:#5a6782; --line:#dde3ee; --main:#1f4fd8; --press:#173ca6; --ok:#137a45; --bad:#b3261e; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0d1424; --card:#172138; --ink:#eef2fb; --soft:#a3b0cb; --line:#2a3757; --main:#3f6bf0; --press:#3157cc; --ok:#5fd495; --bad:#ff9a90; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:17px/1.5 -apple-system,"Segoe UI",Arial,sans-serif; }
+  main { max-width:460px; margin:auto; padding:calc(28px + env(safe-area-inset-top)) 20px calc(28px + env(safe-area-inset-bottom)); }
+  h1 { font-size:26px; margin:0 0 20px; }
+  button { font:inherit; color:#fff; background:var(--main); border:0; border-radius:18px; width:100%; min-height:88px; font-size:22px; font-weight:700; cursor:pointer; touch-action:manipulation; }
+  button:active { background:var(--press); }
+  button:disabled { opacity:.55; cursor:default; }
+  button:focus-visible, a:focus-visible, input:focus-visible { outline:3px solid var(--main); outline-offset:3px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; margin-top:18px; padding:4px 18px; }
+  .row { display:flex; justify-content:space-between; gap:12px; padding:13px 0; border-top:1px solid var(--line); }
+  .row:first-child { border-top:0; }
+  .row b { font-weight:600; }
+  .row span { color:var(--soft); }
+  .row.ok span { color:var(--ok); } .row.failed span { color:var(--bad); }
+  .row.busy span::after { content:""; display:inline-block; width:13px; height:13px; margin-inline-start:8px; vertical-align:-1px; border:2px solid var(--line); border-top-color:var(--main); border-radius:50%; animation:spin 1s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .row.busy span::after { animation:none; } }
+  #msg { margin:18px 2px 0; min-height:1.5em; } #msg.bad { color:var(--bad); }
+  #answer { padding:16px 18px; white-space:pre-wrap; overflow-wrap:anywhere; }
+  a { color:var(--main); }
+  #chat { display:block; text-align:center; margin-top:18px; padding:12px; font-weight:600; }
+  input { font:inherit; width:100%; padding:13px; margin:12px 0; border:1px solid var(--line); border-radius:12px; background:var(--card); color:var(--ink); direction:ltr; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>בדיקת משימות</h1>
+  <section id="setup" hidden>
+    <p>הטלפון עוד לא מחובר למחשב. במחשב, פתח את <b>show-phone-code.bat</b> בתיקייה SchoolButton וסרוק את הקוד עם המצלמה, או הדבק כאן את הקישור.</p>
+    <input id="link" inputmode="url" autocomplete="off" aria-label="קישור החיבור">
+    <button id="save">חיבור</button>
+  </section>
+  <section id="app" hidden>
+    <button id="go">בדוק משימות</button>
+    <p id="msg" role="status"></p>
+    <div class="card" id="steps" hidden></div>
+    <div class="card" id="answer" hidden></div>
+    <a id="chat" target="_blank" rel="noopener noreferrer" hidden>פתיחת הצ'אט ב-Claude</a>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const WORDS = { waiting: "ממתין", opening: "נפתח", retry: "ינסה שוב", ok: "מחובר ✓", failed: "לא נפתח" };
+const BUSY = ["opening", "sending", "checking"];
+
+function readLink(hash) {
+  const p = new URLSearchParams(hash.replace(/^#/, ""));
+  const pc = p.get("pc") || "", key = p.get("key") || "";
+  return /^https:\/\/[a-z0-9.-]+\.ts\.net(\/[\w-]*)?$/.test(pc) && key ? { pc, key } : null;
+}
+// The link's # part never leaves the phone. It stays in the address so "Add to Home Screen" keeps it.
+let conn = readLink(location.hash);
+try {
+  if (conn) localStorage.schoolButton = JSON.stringify(conn);
+  else conn = JSON.parse(localStorage.schoolButton || "null");
+} catch (e) {}
+
+let timer = 0;
+async function call(path, method = "GET") {
+  const stop = new AbortController();
+  const t = setTimeout(() => stop.abort(), 12000);
+  try {
+    const r = await fetch(conn.pc + path, { method, headers: { "X-Key": conn.key }, signal: stop.signal, cache: "no-store" });
+    if (r.status === 401) return { phase: "error", message: "הקוד לא תקין. סרוק מחדש את הקוד מהמחשב." };
+    if (!r.ok) throw 0;
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+
+function row(name, cls, text) {
+  const d = document.createElement("div"); d.className = "row " + cls;
+  const b = document.createElement("b"); b.textContent = name;
+  const s = document.createElement("span"); s.textContent = text;
+  d.append(b, s); return d;
+}
+function withLinks(el, text) {
+  el.replaceChildren(...text.split(/(https:\/\/[^\s)\]}"'<>]+)/).map((part, i) => {
+    if (i % 2 === 0) return document.createTextNode(part);
+    const a = document.createElement("a");
+    a.href = part; a.textContent = part; a.target = "_blank"; a.rel = "noopener noreferrer";
+    return a;
+  }));
+}
+
+function show(s) {
+  const busy = BUSY.includes(s.phase);
+  $("go").disabled = busy;
+  $("go").textContent = busy ? "עובד על זה…" : s.phase === "idle" ? "בדוק משימות" : "בדוק שוב";
+  const when = s.finished && new Date(s.finished * 1000).toLocaleString("he-IL", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
+  $("msg").className = s.phase === "error" ? "bad" : "";
+  $("msg").textContent = {
+    opening: s.note || "פותח את האתרים במחשב", sending: "שולח ל-Claude",
+    checking: "Claude בודק משימות. אפשר לסגור ולחזור אחר כך.",
+    done: "הבדיקה הסתיימה" + (when ? " · " + when : ""), error: s.message,
+  }[s.phase] || "";
+  $("steps").hidden = !s.sites;
+  if (s.sites) {
+    const rows = Object.entries(s.sites).map(([n, v]) => {
+      const stuck = s.phase === "error" && !["ok", "failed"].includes(v);
+      return row(n, v === "opening" && !stuck ? "busy" : v, stuck ? "לא נפתח" : WORDS[v] || v);
+    });
+    const c = { opening: ["", "ממתין לאתרים"], sending: ["busy", "נשלח"], checking: ["busy", "בודק"], done: ["ok", "סיים ✓"], error: ["failed", "לא הסתיים"] }[s.phase];
+    if (c) rows.push(row("Claude", ...c));
+    $("steps").replaceChildren(...rows);
+  }
+  $("answer").hidden = !s.answer;
+  if (s.answer) withLinks($("answer"), s.answer);
+  const ok = /^https:\/\/claude\.ai\/code\/session_\w+$/.test(s.chat || "");
+  $("chat").hidden = !ok;
+  if (ok) $("chat").href = s.chat;
+  clearTimeout(timer);
+  if (busy) timer = setTimeout(refresh, s.phase === "checking" ? 6000 : 1500);
+}
+function offline(retry) {
+  $("msg").className = "bad";
+  $("msg").textContent = "אין חיבור למחשב. ודא שהמחשב דלוק וש-Tailscale מופעל בטלפון.";
+  $("go").disabled = false;
+  clearTimeout(timer);
+  if (retry) timer = setTimeout(refresh, 8000);
+}
+async function refresh() { try { show(await call("/status")); } catch (e) { offline(true); } }
+
+$("go").onclick = async () => {
+  clearTimeout(timer);
+  $("go").disabled = true; $("msg").className = ""; $("msg").textContent = "מתחבר למחשב";
+  try { show(await call("/run", "POST")); } catch (e) { offline(false); }
+};
+$("save").onclick = () => {
+  const v = $("link").value.trim(), c = readLink(v.slice(v.indexOf("#")));
+  if (c) { location.hash = v.slice(v.indexOf("#")); location.reload(); }
+  else { $("link").value = ""; $("link").placeholder = "הקישור לא מתאים, נסה שוב"; }
+};
+document.addEventListener("visibilitychange", () => { if (!document.hidden && conn) refresh(); });
+$(conn ? "app" : "setup").hidden = false;
+if (conn) refresh();
+</script>
+</body>
+</html>
