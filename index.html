@@ -4,60 +4,150 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="משימות">
+<meta name="theme-color" content="#070c1c">
+<meta name="color-scheme" content="dark">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <title>בדיקת משימות</title>
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="icon" href="icon.png">
 <style>
-  :root { --bg:#f3f5f9; --card:#fff; --ink:#14213d; --soft:#5a6782; --line:#dde3ee; --main:#1f4fd8; --press:#173ca6; --ok:#137a45; --bad:#b3261e; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg:#0d1424; --card:#172138; --ink:#eef2fb; --soft:#a3b0cb; --line:#2a3757; --main:#3f6bf0; --press:#3157cc; --ok:#5fd495; --bad:#ff9a90; }
-  }
-  * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font:17px/1.5 -apple-system,"Segoe UI",Arial,sans-serif; }
-  main { max-width:460px; margin:auto; padding:calc(28px + env(safe-area-inset-top)) 20px calc(28px + env(safe-area-inset-bottom)); }
-  h1 { font-size:26px; margin:0 0 20px; }
-  button { font:inherit; color:#fff; background:var(--main); border:0; border-radius:18px; width:100%; min-height:88px; font-size:22px; font-weight:700; cursor:pointer; touch-action:manipulation; }
-  button:active { background:var(--press); }
-  button:disabled { opacity:.55; cursor:default; }
-  button:focus-visible, a:focus-visible, input:focus-visible { outline:3px solid var(--main); outline-offset:3px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:18px; margin-top:18px; padding:4px 18px; }
-  .row { display:flex; justify-content:space-between; gap:12px; padding:13px 0; border-top:1px solid var(--line); }
-  .row:first-child { border-top:0; }
-  .row b { font-weight:600; }
-  .row span { color:var(--soft); }
-  .row.ok span { color:var(--ok); } .row.failed span { color:var(--bad); }
-  .row.busy span::after { content:""; display:inline-block; width:13px; height:13px; margin-inline-start:8px; vertical-align:-1px; border:2px solid var(--line); border-top-color:var(--main); border-radius:50%; animation:spin 1s linear infinite; }
-  @keyframes spin { to { transform:rotate(360deg); } }
-  @media (prefers-reduced-motion: reduce) { .row.busy span::after { animation:none; } }
-  #msg { margin:18px 2px 0; min-height:1.5em; } #msg.bad { color:var(--bad); }
-  #answer { padding:16px 18px; white-space:pre-wrap; overflow-wrap:anywhere; }
-  a { color:var(--main); }
-  input { font:inherit; width:100%; padding:13px; margin:12px 0; border:1px solid var(--line); border-radius:12px; background:var(--card); color:var(--ink); direction:ltr; }
+  :root { --bg:#070c1c; --card:#121a33; --line:#24305a; --ink:#f3f5ff; --soft:#a4b0d6; --gold:#ffc75f; --deep:#ff9a3c; --mint:#5fe3b1; --bad:#ffa79c;
+          --size:min(74vw,300px); --spring:cubic-bezier(.3,1.5,.5,1); --out:cubic-bezier(.2,.8,.2,1); }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html { background:var(--bg); }
+  body { margin:0; color:var(--ink); font:17px/1.5 -apple-system,"SF Hebrew","Segoe UI",Arial,sans-serif; overflow-x:hidden; }
+  button { font:inherit; color:inherit; cursor:pointer; touch-action:manipulation; }
+  :focus-visible { outline:3px solid var(--ink); outline-offset:4px; }
   [hidden] { display:none !important; }
+
+  /* light behind everything; its color follows what is happening */
+  .sky { position:fixed; inset:0; overflow:hidden; z-index:-1; pointer-events:none; }
+  .sky i { position:absolute; width:120vmax; height:120vmax; border-radius:50%; opacity:.38; transition:opacity 1.2s, background 1.2s; will-change:transform; }
+  .sky i:nth-child(1) { top:-75vmax; left:-40vmax; background:radial-gradient(closest-side,#2a4fc4,transparent); animation:drift 19s ease-in-out infinite alternate; }
+  .sky i:nth-child(2) { bottom:-85vmax; right:-45vmax; background:radial-gradient(closest-side,#14708a,transparent); animation:drift 25s ease-in-out infinite alternate-reverse; }
+  body[data-phase=checking] .sky i { opacity:.62; }
+  body[data-phase=done] .sky i:nth-child(2) { background:radial-gradient(closest-side,#1c8a68,transparent); opacity:.6; }
+  @keyframes drift { to { transform:translate(14vmax,10vmax) scale(1.15); } }
+
+  main { max-width:480px; min-height:100dvh; margin:auto; display:flex; flex-direction:column; align-items:center;
+         padding:calc(26px + env(safe-area-inset-top)) 20px calc(26px + env(safe-area-inset-bottom)); }
+  h1 { font-size:27px; line-height:1.25; margin:0; text-align:center; animation:rise .7s var(--out) both; }
+  @keyframes rise { from { opacity:0; transform:translateY(16px); } }
+
+  /* the big button */
+  .stage { position:relative; width:var(--size); height:var(--size); margin:auto; flex:none; transition:width .8s var(--out), height .8s var(--out), margin .8s var(--out); animation:pop .9s .1s var(--spring) both; }
+  @keyframes pop { from { opacity:0; transform:scale(.6); } }
+  .ring { position:absolute; inset:0; width:100%; height:100%; overflow:visible; transform:rotate(-90deg); }
+  .ring path { fill:none; stroke-width:7; stroke-linecap:round; }
+  .track { stroke:var(--line); }
+  .fill { stroke:var(--gold); stroke-dasharray:100 200; stroke-dashoffset:100; transition:stroke-dashoffset .9s var(--out), stroke .5s; opacity:0; }
+  .fill.opening, .fill.retry { opacity:1; stroke-dashoffset:55; animation:load 1.3s ease-in-out infinite alternate; }
+  .fill.ok { opacity:1; stroke-dashoffset:0; stroke:var(--mint); }
+  .fill.failed { opacity:1; stroke-dashoffset:0; stroke:var(--bad); }
+  @keyframes load { from { stroke-dashoffset:88; } to { stroke-dashoffset:22; } }
+  .comet { position:absolute; inset:-5%; border-radius:50%; opacity:0; transition:opacity .6s;
+           background:conic-gradient(from 0deg,transparent 62%,var(--gold) 99%,transparent); -webkit-mask:radial-gradient(closest-side,transparent 95.5%,#000 96.5%); mask:radial-gradient(closest-side,transparent 95.5%,#000 96.5%); }
+  [data-phase=checking] .comet { opacity:1; animation:spin 1.7s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .wave { position:absolute; inset:14%; border-radius:50%; border:2px solid var(--gold); opacity:0; pointer-events:none; }
+  [data-phase=idle] .wave, [data-phase=error] .wave { animation:wave 3.4s ease-out infinite; }
+  .wave + .wave { animation-delay:1.7s !important; }
+  @keyframes wave { 0% { transform:scale(1); opacity:.55; } 100% { transform:scale(1.5); opacity:0; } }
+
+  #go { position:absolute; inset:14%; border:0; border-radius:50%; color:#2b1500; font-weight:700; overflow:hidden; background:var(--deep); transition:transform .35s var(--spring);
+        box-shadow:0 14px 50px -8px rgba(255,154,60,.55), inset 0 -10px 24px rgba(160,60,0,.3), inset 0 6px 14px rgba(255,255,255,.45); animation:breathe 4s ease-in-out infinite; user-select:none; -webkit-user-select:none; }
+  #go::before { content:""; position:absolute; inset:-30%; background:radial-gradient(circle at 34% 28%,#fff0c2 0,var(--gold) 26%,var(--deep) 62%,#f07f2a 100%); animation:spin 14s linear infinite; }
+  #go:active { transform:scale(.9); }
+  #go:disabled { cursor:default; }
+  [data-phase=checking] #go { animation-duration:1.7s; }
+  @keyframes breathe { 50% { scale:1.045; } }
+  #go span { position:absolute; inset:0; display:grid; place-content:center; justify-items:center; font-size:calc(var(--size)*.105); line-height:1.15; transition:opacity .35s, transform .5s var(--spring); }
+  #go small { font-size:.62em; font-weight:700; font-variant-numeric:tabular-nums; }
+  #go span.out { opacity:0; transform:scale(.6); }
+  #tick { width:44%; height:auto; justify-self:center; }
+  #tick path { fill:none; stroke:#2b1500; stroke-width:9; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:80; stroke-dashoffset:80; }
+  #go .tick:not(.out) #tick path { animation:draw .6s .25s var(--out) forwards; }
+  @keyframes draw { to { stroke-dashoffset:0; } }
+  .bit { position:absolute; left:50%; top:50%; width:9px; height:9px; border-radius:3px; pointer-events:none; }
+
+  #msg { margin:22px 0 0; min-height:3em; max-width:19em; text-align:center; font-size:18px; font-weight:600; transition:opacity .2s, transform .2s; }
+  #msg.swap { opacity:0; transform:translateY(8px); }
+  #msg.bad { color:var(--bad); }
+
+  .sites { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; width:100%; margin-top:14px; }
+  .site { text-align:center; font-weight:600; font-size:15px; padding:12px 4px 10px; border-radius:18px; background:var(--card); border:1px solid var(--line); animation:rise .6s var(--out) both; transition:border-color .5s, transform .5s var(--spring); }
+  .site:nth-child(2) { animation-delay:.08s; } .site:nth-child(3) { animation-delay:.16s; }
+  .site small { display:block; font-size:13px; font-weight:400; color:var(--soft); transition:color .5s; }
+  .site.opening, .site.retry { border-color:var(--gold); transform:translateY(-5px); } .site.opening small { color:var(--gold); }
+  .site.ok { border-color:#2d7d68; } .site.ok small { color:var(--mint); } .site.failed small { color:var(--bad); }
+
+  /* results: the button makes room and the cards come in */
+  body.cards { --size:min(40vw,160px); }
+  body.cards .stage { margin:22px auto 0; }
+  body.cards .sites { display:none; }
+  body.cards #msg { min-height:0; }
+  #tasks { width:100%; margin-top:20px; display:grid; gap:14px; }
+  .task { background:var(--card); border:1px solid var(--line); border-radius:24px; overflow:hidden; animation:deal .75s calc(var(--n)*.12s + .25s) var(--spring) both; }
+  @keyframes deal { from { opacity:0; transform:translateY(70px) rotate(-3deg) scale(.92); } }
+  .task > button { display:block; width:100%; text-align:right; border:0; background:none; padding:18px; }
+  .due { display:inline-block; font-size:14px; font-weight:700; padding:2px 11px; border-radius:99px; background:#24356e; color:#cfdbff; }
+  .due.soon { background:var(--gold); color:#2b1500; }
+  .task h2 { font-size:20px; line-height:1.3; margin:9px 0 3px; }
+  .task .where { color:var(--soft); font-size:15px; }
+  .task .more { display:flex; align-items:center; gap:7px; margin-top:10px; font-size:15px; color:var(--gold); font-weight:600; }
+  .more svg { width:14px; transition:transform .4s var(--spring); } [aria-expanded=true] .more svg { transform:rotate(180deg); }
+  .fold { display:grid; grid-template-rows:0fr; visibility:hidden; transition:grid-template-rows .45s var(--out), visibility .45s; }
+  .fold.open { grid-template-rows:1fr; visibility:visible; }
+  .fold > div { overflow:hidden; }
+  .q { margin:0 18px; padding:14px 0; border-top:1px solid var(--line); overflow-wrap:anywhere; }
+  .q p { margin:0; white-space:pre-wrap; } .q .ask { color:var(--soft); font-size:15px; } .q .ans { font-weight:700; margin:4px 0; } .q .why { font-size:15px; }
+  .q .unsure { color:var(--gold); font-size:14px; font-weight:600; }
+  .visit { display:block; margin:4px 18px 18px; padding:14px; border-radius:16px; text-align:center; text-decoration:none; font-weight:700; background:var(--gold); color:#2b1500; transition:transform .3s var(--spring); }
+  .visit:active { transform:scale(.95); }
+  #late { width:100%; margin:18px 0 0; color:var(--soft); font-size:15px; text-align:center; animation:rise .7s .5s var(--out) both; }
+
+  #setup { margin:auto 0; animation:rise .7s var(--out) both; }
+  #link { font:inherit; width:100%; padding:14px; margin:14px 0; border:1px solid var(--line); border-radius:16px; background:var(--card); color:var(--ink); direction:ltr; }
+  #save { width:100%; padding:15px; border:0; border-radius:16px; background:var(--gold); color:#2b1500; font-weight:700; }
+  #app { flex:1; width:100%; display:flex; flex-direction:column; align-items:center; }
+
+  @media (prefers-reduced-motion:reduce) { *, *::before { animation-duration:.01s !important; animation-delay:0s !important; animation-iteration-count:1 !important; transition-duration:.01s !important; } [data-phase=checking] .comet { animation:none !important; } }
 </style>
 </head>
-<body>
+<body data-phase="idle">
+<div class="sky" aria-hidden="true"><i></i><i></i></div>
 <main>
-  <h1>בדיקת משימות</h1>
+  <h1 id="hello">בדיקת משימות</h1>
   <section id="setup" hidden>
     <p>הטלפון עוד לא מחובר למחשב. במחשב, פתח את <b>show-phone-code.bat</b> בתיקייה SchoolButton וסרוק את הקוד עם המצלמה, או הדבק כאן את הקישור.</p>
     <input id="link" inputmode="url" autocomplete="off" aria-label="קישור החיבור">
     <button id="save">חיבור</button>
   </section>
   <section id="app" hidden>
-    <button id="go">בדוק משימות</button>
+    <div class="stage" id="stage">
+      <div class="wave"></div><div class="wave"></div>
+      <svg class="ring" viewBox="0 0 300 300" aria-hidden="true" id="ring"></svg>
+      <div class="comet"></div>
+      <button id="go">
+        <span id="label">בדוק</span>
+        <span class="tick out" id="tickBox" aria-hidden="true"><svg id="tick" viewBox="0 0 80 64"><path d="M10 34 L31 54 L70 10"/></svg></span>
+      </button>
+    </div>
     <p id="msg" role="status"></p>
-    <div class="card" id="steps" hidden></div>
-    <div class="card" id="answer" hidden></div>
+    <div class="sites" id="sites"></div>
+    <div id="tasks"></div>
+    <p id="late" hidden></p>
   </section>
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
-const WORDS = { waiting: "ממתין", opening: "נפתח", retry: "ינסה שוב", ok: "מחובר ✓", failed: "לא נפתח" };
-const BUSY = ["opening", "checking"];
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const NAMES = ["מודל", "אופק", "גלים פרו"];
+const WORDS = { idle: "מוכן", waiting: "ממתין", opening: "נפתח", retry: "ינסה שוב", ok: "מחובר", failed: "לא נפתח" };
+const calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
 
 function readLink(hash) {
   const p = new URLSearchParams(hash.replace(/^#/, ""));
@@ -71,7 +161,6 @@ try {
   else conn = JSON.parse(localStorage.schoolButton || "null");
 } catch (e) {}
 
-let timer = 0;
 async function call(path, method = "GET") {
   const stop = new AbortController();
   const t = setTimeout(() => stop.abort(), 12000);
@@ -83,60 +172,134 @@ async function call(path, method = "GET") {
   } finally { clearTimeout(t); }
 }
 
-function row(name, cls, text) {
-  const d = document.createElement("div"); d.className = "row " + cls;
-  const b = document.createElement("b"); b.textContent = name;
-  const s = document.createElement("span"); s.textContent = text;
-  d.append(b, s); return d;
+// ---- fixed parts, built once so that polling never restarts an animation
+const arcs = {}, chips = {};
+NAMES.forEach((name, i) => {
+  const at = (deg) => { const a = deg * Math.PI / 180; return (150 + 144 * Math.cos(a)).toFixed(2) + " " + (150 + 144 * Math.sin(a)).toFixed(2); };
+  const d = `M${at(i * 120 + 6)} A144 144 0 0 1 ${at(i * 120 + 114)}`;
+  for (const cls of ["track", "fill"]) {
+    const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    p.setAttribute("d", d); p.setAttribute("class", cls); p.setAttribute("pathLength", "100");
+    $("ring").append(p); arcs[name] = p;
+  }
+  const c = el("div", "site", name); c.append(el("small", "", WORDS.idle));
+  $("sites").append(c); chips[name] = c;
+});
+const setClass = (e, v) => { if (e.getAttribute("class") !== v) e.setAttribute("class", v); };
+
+function say(text, bad) {
+  const m = $("msg");
+  if (m.dataset.text === text) return;
+  m.dataset.text = text; m.classList.add("swap");
+  setTimeout(() => { m.textContent = text; m.className = bad ? "bad" : ""; }, calm ? 0 : 200);
 }
-function withLinks(el, text) {
-  el.replaceChildren(...text.split(/(https:\/\/[^\s)\]}"'<>]+)/).map((part, i) => {
-    if (i % 2 === 0) return document.createTextNode(part);
-    const a = document.createElement("a");
-    a.href = part; a.textContent = part; a.target = "_blank"; a.rel = "noopener noreferrer";
-    return a;
-  }));
+function burst() {
+  if (calm) return;
+  const colors = ["#ffc75f", "#5fe3b1", "#ff9a3c", "#f3f5ff"];
+  for (let i = 0; i < 26; i++) {
+    const b = el("div", "bit"), a = Math.random() * 6.283, far = 130 + Math.random() * 130;
+    b.style.background = colors[i % 4]; $("stage").append(b);
+    b.animate([{ transform: "translate(-50%,-50%) scale(.4)", opacity: 1 },
+      { transform: `translate(${Math.cos(a) * far}px,${Math.sin(a) * far}px) rotate(${Math.random() * 540}deg)`, opacity: 1, offset: .6 },
+      { transform: `translate(${Math.cos(a) * far * 1.1}px,${Math.sin(a) * far + 90}px) rotate(700deg) scale(.5)`, opacity: 0 }],
+      { duration: 1300 + Math.random() * 600, easing: "cubic-bezier(.15,.8,.4,1)" }).onfinish = () => b.remove();
+  }
 }
 
-function show(s) {
-  const busy = BUSY.includes(s.phase);
-  $("go").disabled = busy;
-  $("go").textContent = busy ? "עובד על זה…" : s.phase === "idle" ? "בדוק משימות" : "בדוק שוב";
-  const when = s.finished && new Date(s.finished * 1000).toLocaleString("he-IL", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
-  $("msg").className = s.phase === "error" ? "bad" : "";
-  $("msg").textContent = {
-    opening: s.note || "פותח את האתרים במחשב",
-    checking: "Claude בודק משימות. אפשר לסגור ולחזור אחר כך.",
-    done: "הבדיקה הסתיימה" + (when ? " · " + when : ""), error: s.message,
-  }[s.phase] || "";
-  $("steps").hidden = !s.sites;
-  if (s.sites) {
-    const rows = Object.entries(s.sites).map(([n, v]) => {
-      const stuck = s.phase === "error" && !["ok", "failed"].includes(v);
-      return row(n, v === "opening" && !stuck ? "busy" : v, stuck ? "לא נפתח" : WORDS[v] || v);
-    });
-    const c = { opening: ["", "ממתין לאתרים"], checking: ["busy", "בודק"], done: ["ok", "סיים ✓"], error: ["failed", "לא הסתיים"] }[s.phase];
-    if (c) rows.push(row("Claude", ...c));
-    $("steps").replaceChildren(...rows);
+function dueLabel(due) {
+  const d = /^\d{4}-\d\d-\d\d/.test(due || "") ? new Date(due.slice(0, 10) + "T12:00") : null;
+  if (!d || isNaN(d)) return { text: due || "בלי תאריך", soon: false, at: Infinity };
+  const today = new Date(); today.setHours(12, 0, 0, 0);
+  const days = Math.round((d - today) / 864e5);
+  const text = days === 0 ? "להיום" : days === 1 ? "למחר" : "עד " + d.toLocaleDateString("he-IL", { weekday: "long", day: "numeric", month: "numeric" });
+  return { text, soon: days <= 1, at: +d };
+}
+function safeLink(u) {
+  try { const x = new URL(u); return x.protocol === "https:" && /(^|\.)(cet\.ac\.il|galim\.org\.il|lms\.education\.gov\.il)$/.test(x.hostname) ? x.href : ""; } catch (e) { return ""; }
+}
+function card(t, n) {
+  const c = el("article", "task"); c.style.setProperty("--n", n);
+  const top = el("button"), due = dueLabel(t.due), qs = t.questions || [];
+  top.append(el("span", "due" + (due.soon ? " soon" : ""), due.text), el("h2", "", t.name || "משימה"), el("div", "where", [t.subject, t.site].filter(Boolean).join(" · ")));
+  c.append(top);
+  const fold = el("div", "fold"), inner = el("div");
+  if (t.note) { const q = el("div", "q"); q.append(el("p", "", t.note)); inner.append(q); }
+  for (const x of qs) {
+    const q = el("div", "q");
+    q.append(el("p", "ask", x.q), el("p", "ans", x.answer));
+    if (x.why) q.append(el("p", "why", x.why));
+    if (x.unsure) q.append(el("p", "unsure", "לא בטוח בזה, כדאי לבדוק"));
+    inner.append(q);
   }
-  $("answer").hidden = !s.answer;
-  if (s.answer) withLinks($("answer"), s.answer);
+  const href = safeLink(t.link);
+  if (href) { const a = el("a", "visit", "פתח, עבור על התשובות והגש"); a.href = href; a.target = "_blank"; a.rel = "noopener noreferrer"; inner.append(a); }
+  const more = el("div", "more", qs.length ? (qs.length === 1 ? "תשובה אחת מולאה" : qs.length + " תשובות מולאו") : "פרטים");
+  more.insertAdjacentHTML("beforeend", '<svg viewBox="0 0 14 9" aria-hidden="true"><path d="M1 1l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>');
+  top.append(more); top.setAttribute("aria-expanded", "false");
+  top.onclick = () => top.setAttribute("aria-expanded", String(fold.classList.toggle("open")));
+  fold.append(inner); c.append(fold);
+  return c;
+}
+
+let timer = 0, clock = 0, last = "", shown = null, skew = 0, startedAt = 0;
+function tick() {
+  const s = Math.max(0, Math.floor(Date.now() / 1000 + skew - startedAt));
+  const t = $("label").querySelector("small");
+  if (t) t.textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+}
+function show(s) {
+  const busy = s.phase === "opening" || s.phase === "checking";
+  const tasks = s.phase === "done" && Array.isArray(s.tasks) ? s.tasks : [];
+  const phase = busy || s.phase === "done" || s.phase === "error" ? s.phase : "idle";
+  if (s.now) skew = s.now - Date.now() / 1000;
+  startedAt = s.started || 0;
+  document.body.dataset.phase = phase;
+  $("go").disabled = busy;
+
+  const ticked = phase === "done" && !tasks.length;
+  if (phase !== last) {
+    $("label").textContent = busy ? (phase === "opening" ? "פותח" : "בודק") : phase === "idle" ? "בדוק" : "בדוק שוב";
+    if (busy) $("label").append(el("small"));
+    clearInterval(clock);
+    if (busy) { tick(); clock = setInterval(tick, 1000); }
+    $("label").classList.toggle("out", ticked); $("tickBox").classList.toggle("out", !ticked);
+    if (phase === "done" && last === "checking") burst();
+    if (ticked) setTimeout(() => { if (document.body.dataset.phase === "done") { $("label").classList.remove("out"); $("tickBox").classList.add("out"); } }, 3200);
+    last = phase;
+  }
+  for (const n of NAMES) {
+    let v = (s.sites || {})[n] || "idle";
+    if (phase === "error" && !["ok", "failed"].includes(v)) v = s.sites ? "failed" : "idle";
+    setClass(arcs[n], "fill " + v); setClass(chips[n], "site " + v);
+    const w = chips[n].querySelector("small"); if (w.textContent !== WORDS[v]) w.textContent = WORDS[v] || "";
+  }
+  const count = tasks.length === 1 ? "יש לך משימה אחת" : `יש לך ${tasks.length} משימות`;
+  say({ idle: "לחץ כדי לבדוק אם יש משימות", opening: s.note || "פותח את האתרים במחשב", checking: "Claude עובר על המשימות. אפשר לסגור ולחזור.",
+        done: tasks.length ? count + ". כלום עוד לא הוגש." : s.answer || "אין משימות חדשות", error: s.message || "משהו השתבש. נסה שוב." }[phase], phase === "error");
+
+  const id = phase === "done" ? s.finished : 0;
+  if (id !== shown) {
+    shown = id;
+    document.body.classList.toggle("cards", tasks.length > 0);
+    $("tasks").replaceChildren(...tasks.slice().sort((a, b) => dueLabel(a.due).at - dueLabel(b.due).at).map(card));
+    const late = phase === "done" && Array.isArray(s.overdue) ? s.overdue : [];
+    $("late").hidden = !late.length;
+    $("late").textContent = late.length ? "התאריך עבר: " + late.map((x) => `${x.name} (${x.site})`).join(", ") : "";
+  }
   clearTimeout(timer);
-  if (busy) timer = setTimeout(refresh, s.phase === "opening" ? 1500 : 5000);
+  if (busy) timer = setTimeout(refresh, phase === "opening" ? 1500 : 5000);
 }
 function offline(retry) {
-  $("msg").className = "bad";
-  $("msg").textContent = "אין חיבור למחשב. ודא שהמחשב דלוק וש-Tailscale מופעל בטלפון.";
-  $("go").disabled = false;
-  clearTimeout(timer);
+  show({ phase: "error", message: "אין חיבור למחשב. ודא שהמחשב דלוק וש-Tailscale מופעל בטלפון." });
   if (retry) timer = setTimeout(refresh, 8000);
 }
-async function refresh() { try { show(await call("/status")); } catch (e) { offline(true); } }
+async function refresh() { let s; try { s = await call("/status"); } catch (e) { return offline(true); } show(s); }
 
 $("go").onclick = async () => {
   clearTimeout(timer);
-  $("go").disabled = true; $("msg").className = ""; $("msg").textContent = "מתחבר למחשב";
-  try { show(await call("/run", "POST")); } catch (e) { offline(false); }
+  $("go").disabled = true; say("מתחבר למחשב");
+  let s; try { s = await call("/run", "POST"); } catch (e) { return offline(false); }
+  show(s);
 };
 $("save").onclick = () => {
   const v = $("link").value.trim(), c = readLink(v.slice(v.indexOf("#")));
@@ -144,6 +307,8 @@ $("save").onclick = () => {
   else { $("link").value = ""; $("link").placeholder = "הקישור לא מתאים, נסה שוב"; }
 };
 document.addEventListener("visibilitychange", () => { if (!document.hidden && conn) refresh(); });
+const h = new Date().getHours();
+if (conn) $("hello").textContent = (h < 5 ? "לילה טוב" : h < 12 ? "בוקר טוב" : h < 17 ? "צהריים טובים" : h < 21 ? "ערב טוב" : "לילה טוב");
 $(conn ? "app" : "setup").hidden = false;
 if (conn) refresh();
 </script>
