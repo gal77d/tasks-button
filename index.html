@@ -35,8 +35,6 @@
   #msg { margin:18px 2px 0; min-height:1.5em; } #msg.bad { color:var(--bad); }
   #answer { padding:16px 18px; white-space:pre-wrap; overflow-wrap:anywhere; }
   a { color:var(--main); }
-  #task { display:block; text-align:center; margin-top:18px; padding:18px; border-radius:18px; background:var(--main); color:#fff; font-weight:700; font-size:19px; text-decoration:none; }
-  #chat { display:block; text-align:center; margin-top:18px; padding:12px; font-weight:600; }
   input { font:inherit; width:100%; padding:13px; margin:12px 0; border:1px solid var(--line); border-radius:12px; background:var(--card); color:var(--ink); direction:ltr; }
   [hidden] { display:none !important; }
 </style>
@@ -54,8 +52,6 @@
     <p id="msg" role="status"></p>
     <div class="card" id="steps" hidden></div>
     <div class="card" id="answer" hidden></div>
-    <a id="task" target="_blank" rel="noopener noreferrer" hidden>המשך ב-Claude</a>
-    <a id="chat" target="_blank" rel="noopener noreferrer" hidden>פתיחת הצ'אט ב-Claude</a>
   </section>
 </main>
 <script>
@@ -105,11 +101,11 @@ function withLinks(el, text) {
 function show(s) {
   const busy = BUSY.includes(s.phase);
   $("go").disabled = busy;
-  $("go").textContent = busy ? "עובד על זה…" : s.phase === "ready" ? "פתח את האתרים שוב" : s.phase === "idle" ? "בדוק משימות" : "בדוק שוב";
+  $("go").textContent = busy ? "עובד על זה…" : s.phase === "idle" ? "בדוק משימות" : "בדוק שוב";
   const when = s.finished && new Date(s.finished * 1000).toLocaleString("he-IL", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
   $("msg").className = s.phase === "error" ? "bad" : "";
   $("msg").textContent = {
-    opening: s.note || "פותח את האתרים במחשב", ready: "האתרים פתוחים. פתח את Claude, לחץ Run now וחזור לכאן לתשובה.",
+    opening: s.note || "פותח את האתרים במחשב",
     checking: "Claude בודק משימות. אפשר לסגור ולחזור אחר כך.",
     done: "הבדיקה הסתיימה" + (when ? " · " + when : ""), error: s.message,
   }[s.phase] || "";
@@ -119,19 +115,14 @@ function show(s) {
       const stuck = s.phase === "error" && !["ok", "failed"].includes(v);
       return row(n, v === "opening" && !stuck ? "busy" : v, stuck ? "לא נפתח" : WORDS[v] || v);
     });
-    const c = { opening: ["", "ממתין לאתרים"], ready: ["", "מחכה ל-Run now"], checking: ["busy", "בודק"], done: ["ok", "סיים ✓"], error: ["failed", "לא הסתיים"] }[s.phase];
+    const c = { opening: ["", "ממתין לאתרים"], checking: ["busy", "בודק"], done: ["ok", "סיים ✓"], error: ["failed", "לא הסתיים"] }[s.phase];
     if (c) rows.push(row("Claude", ...c));
     $("steps").replaceChildren(...rows);
   }
   $("answer").hidden = !s.answer;
   if (s.answer) withLinks($("answer"), s.answer);
-  const ok = /^https:\/\/claude\.ai\/code\/session_\w+$/.test(s.chat || "");
-  $("chat").hidden = !ok;
-  if (ok) $("chat").href = s.chat;
-  $("task").hidden = !(s.phase === "ready" && /^https:\/\/claude\.ai\/scheduled-task\/trig_\w+$/.test(s.task || ""));
-  if (!$("task").hidden) $("task").href = s.task;
   clearTimeout(timer);
-  if (busy || s.phase === "ready") timer = setTimeout(refresh, s.phase === "opening" ? 1500 : 5000);
+  if (busy) timer = setTimeout(refresh, s.phase === "opening" ? 1500 : 5000);
 }
 function offline(retry) {
   $("msg").className = "bad";
