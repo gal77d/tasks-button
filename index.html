@@ -17,8 +17,8 @@
   :root { --bg:#070c1c; --card:#121a33; --line:#24305a; --ink:#f3f5ff; --soft:#a4b0d6; --gold:#ffc75f; --deep:#ff9a3c; --mint:#5fe3b1; --bad:#ffa79c;
           --size:min(74vw,300px); --spring:cubic-bezier(.3,1.5,.5,1); --out:cubic-bezier(.2,.8,.2,1); }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html { background:var(--bg); }
-  body { margin:0; color:var(--ink); font:17px/1.5 -apple-system,"SF Hebrew","Segoe UI",Arial,sans-serif; overflow-x:hidden; }
+  html { background:var(--bg); overflow-x:hidden; }
+  body { margin:0; color:var(--ink); font:17px/1.5 -apple-system,"SF Hebrew","Segoe UI",Arial,sans-serif; overflow-x:clip; }
   button { font:inherit; color:inherit; cursor:pointer; touch-action:manipulation; }
   :focus-visible { outline:3px solid var(--ink); outline-offset:4px; }
   [hidden] { display:none !important; }
@@ -32,7 +32,7 @@
   body[data-phase=done] .sky i:nth-child(2) { background:radial-gradient(closest-side,#1c8a68,transparent); opacity:.6; }
   @keyframes drift { to { transform:translate(14vmax,10vmax) scale(1.15); } }
 
-  main { max-width:480px; min-height:100dvh; margin:auto; display:flex; flex-direction:column; align-items:center;
+  main { overflow-x:clip; max-width:480px; min-height:100dvh; margin:auto; display:flex; flex-direction:column; align-items:center;
          padding:calc(26px + env(safe-area-inset-top)) 20px calc(26px + env(safe-area-inset-bottom)); }
   h1 { font-size:27px; line-height:1.25; margin:0; text-align:center; animation:rise .7s var(--out) both; }
   @keyframes rise { from { opacity:0; transform:translateY(16px); } }
@@ -59,7 +59,8 @@
 
   #go { position:absolute; inset:14%; border:0; border-radius:50%; color:#2b1500; font-weight:700; overflow:hidden; background:var(--deep); transition:transform .35s var(--spring);
         box-shadow:0 14px 50px -8px rgba(255,154,60,.55), inset 0 -10px 24px rgba(160,60,0,.3), inset 0 6px 14px rgba(255,255,255,.45); animation:breathe 4s ease-in-out infinite; user-select:none; -webkit-user-select:none; }
-  #go::before { content:""; position:absolute; inset:-30%; background:radial-gradient(circle at 34% 28%,#fff0c2 0,var(--gold) 26%,var(--deep) 62%,#f07f2a 100%); animation:spin 14s linear infinite; }
+  #go::before { content:""; position:absolute; inset:-30%; background:radial-gradient(circle at 34% 28%,#fff0c2 0,var(--gold) 26%,var(--deep) 62%,#f07f2a 100%); animation:sway 7s ease-in-out infinite alternate; }
+  @keyframes sway { from { transform:rotate(-16deg); } to { transform:rotate(30deg); } }
   #go:active { transform:scale(.9); }
   #go:disabled { cursor:default; }
   [data-phase=checking] #go { animation-duration:1.7s; }
@@ -258,13 +259,14 @@ function show(s) {
 
   const ticked = phase === "done" && !tasks.length;
   if (phase !== last) {
-    $("label").textContent = busy ? (phase === "opening" ? "פותח" : "בודק") : phase === "idle" ? "בדוק" : "בדוק שוב";
+    const text = busy ? (phase === "opening" ? "פותח" : "בודק") : phase === "idle" ? "בדוק" : "בדוק שוב";
+    if (!ticked) $("label").textContent = text;
     if (busy) $("label").append(el("small"));
     clearInterval(clock);
     if (busy) { tick(); clock = setInterval(tick, 1000); }
     $("label").classList.toggle("out", ticked); $("tickBox").classList.toggle("out", !ticked);
     if (phase === "done" && last === "checking") burst();
-    if (ticked) setTimeout(() => { if (document.body.dataset.phase === "done") { $("label").classList.remove("out"); $("tickBox").classList.add("out"); } }, 3200);
+    if (ticked) setTimeout(() => { if (document.body.dataset.phase === "done") { $("label").textContent = text; $("label").classList.remove("out"); $("tickBox").classList.add("out"); } }, 3200);
     last = phase;
   }
   for (const n of NAMES) {
